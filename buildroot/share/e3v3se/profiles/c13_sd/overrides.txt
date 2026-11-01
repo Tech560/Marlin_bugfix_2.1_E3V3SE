@@ -33,9 +33,9 @@ Configuration.h E HEATER_6_MAXTEMP 310
 Configuration.h E HEATER_7_MAXTEMP 310
 Configuration.h E BED_MAXTEMP 125
 Configuration.h E HOTEND_OVERSHOOT 10
-Configuration.h E DEFAULT_KP 20.49
-Configuration.h E DEFAULT_KI 3.93
-Configuration.h E DEFAULT_KD 26.68
+Configuration.h E DEFAULT_KP 17.10
+Configuration.h E DEFAULT_KI 1.39
+Configuration.h E DEFAULT_KD 52.79
 Configuration.h E PIDTEMPBED
 Configuration.h E DEFAULT_BED_KP 123.71
 Configuration.h E DEFAULT_BED_KI 14.29

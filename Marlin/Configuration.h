@@ -766,9 +766,9 @@
     #define DEFAULT_KI_LIST {   1.08,   1.08 }
     #define DEFAULT_KD_LIST { 114.00, 114.00 }
   #else
-    #define DEFAULT_KP  20.49
-    #define DEFAULT_KI   3.93
-    #define DEFAULT_KD 26.68
+    #define DEFAULT_KP  17.10
+    #define DEFAULT_KI   1.39
+    #define DEFAULT_KD 52.79
   #endif
 #else
   #define BANG_MAX 255    // Limit hotend current while in bang-bang mode; 255=full current
