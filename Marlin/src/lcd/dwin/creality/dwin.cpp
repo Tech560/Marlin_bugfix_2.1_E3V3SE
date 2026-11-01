@@ -5029,78 +5029,49 @@ void HMI_MaxJerkXYZE()
   static inline void set_shaping_freq(const AxisEnum a, const float hz) { ftMotion.cfg.setBaseFreq(a, hz); }
   static inline void set_shaping_zeta(const AxisEnum a, const float zeta) { ftMotion.cfg.setZeta(a, zeta); }
 
+  // FT Motion clamps a base frequency to [FTM_MIN_SHAPE_FREQ, FTM_FS/2]. Keep the menu inside
+  // that same window, so the number on the screen is the number the shaper actually runs at.
+  #define SHAPING_FREQ_MIN_SCALED (int32_t(FTM_MIN_SHAPE_FREQ) * 100)
+  #define SHAPING_FREQ_MAX_SCALED (int32_t((FTM_FS) / 2) * 100)
+  #define SHAPING_ZETA_MAX_SCALED 100
+
+  // Three whole digits for Hz so 100+ fits, one for the damping ratio.
+  static void Draw_InputShaping_Value(const uint8_t row, const int32_t value, const bool frequency, const bool editing=false) {
+    DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, editing ? Select_Color : Color_Bg_Black,
+                         frequency ? 3 : 1, 2, VALUERANGE_X, MBASE(row) + 3, value);
+  }
+
   void HMI_InputShaping_Values()
   {
-    ENCODER_DiffState encoder_diffState = Encoder_ReceiveAnalyze();
-    if (encoder_diffState == ENCODER_DIFF_NO)
-      return;
+    const ENCODER_DiffState state = Encoder_ReceiveAnalyze();
+    if (state == ENCODER_DIFF_NO) return;
 
-    switch (checkkey)
-    {
-    case InputShaping_XFreq:
-      if (Apply_Encoder(encoder_diffState, HMI_ValueStruct.InputShaping_scaled))
-      {
-        checkkey = InputShaping;
-        EncoderRate.enabled = false;
-        NOLESS(HMI_ValueStruct.InputShaping_scaled, 0.0f);
-        set_shaping_freq(X_AXIS, HMI_ValueStruct.InputShaping_scaled / 100);
+    const bool frequency = checkkey == InputShaping_XFreq || checkkey == InputShaping_YFreq,
+               x_axis    = checkkey == InputShaping_XFreq || checkkey == InputShaping_XZeta;
+    const AxisEnum axis  = x_axis ? X_AXIS : Y_AXIS;
+    const uint8_t row    = frequency
+                             ? (x_axis ? INPUT_SHAPING_CASE_XFREQ : INPUT_SHAPING_CASE_YFREQ)
+                             : (x_axis ? INPUT_SHAPING_CASE_XZETA : INPUT_SHAPING_CASE_YZETA);
 
-        DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_XFREQ) + 3, shaping_freq(X_AXIS) * 100);
-        return;
-      }
+    int32_t &value = HMI_ValueStruct.InputShaping_scaled;
+    const bool accepted = Apply_Encoder(state, value);
 
-      NOLESS(HMI_ValueStruct.InputShaping_scaled, 0.0f);
-      DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Select_Color, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_XFREQ) + 3, _MAX(HMI_ValueStruct.InputShaping_scaled, 0.0));
-      break;
-    case InputShaping_YFreq:
-      if (Apply_Encoder(encoder_diffState, HMI_ValueStruct.InputShaping_scaled))
-      {
-        checkkey = InputShaping;
-        EncoderRate.enabled = false;
-        NOLESS(HMI_ValueStruct.InputShaping_scaled, 0.0f);
-        set_shaping_freq(Y_AXIS, HMI_ValueStruct.InputShaping_scaled / 100);
+    LIMIT(value, frequency ? SHAPING_FREQ_MIN_SCALED : 0,
+                  frequency ? SHAPING_FREQ_MAX_SCALED : SHAPING_ZETA_MAX_SCALED);
 
-        DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_YFREQ) + 3, shaping_freq(Y_AXIS) * 100);
-        return;
-      }
-
-      NOLESS(HMI_ValueStruct.InputShaping_scaled, 0.0f);
-      DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Select_Color, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_YFREQ) + 3, _MAX(HMI_ValueStruct.InputShaping_scaled, 0.0));
-      break;
-    case InputShaping_XZeta:
-      if (Apply_Encoder(encoder_diffState, HMI_ValueStruct.InputShaping_scaled))
-      {
-        checkkey = InputShaping;
-        EncoderRate.enabled = false;
-        LIMIT(HMI_ValueStruct.InputShaping_scaled, 0.0f, 100.0f);
-        set_shaping_zeta(X_AXIS, HMI_ValueStruct.InputShaping_scaled / 100);
-
-        DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_XZETA) + 3, shaping_zeta(X_AXIS) * 100);
-        return;
-      }
-      LIMIT(HMI_ValueStruct.InputShaping_scaled, 0.0f, 100.0f);
-
-      DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Select_Color, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_XZETA) + 3, _MAX(HMI_ValueStruct.InputShaping_scaled, 0.0));
-      break;
-    case InputShaping_YZeta:
-      if (Apply_Encoder(encoder_diffState, HMI_ValueStruct.InputShaping_scaled))
-      {
-        checkkey = InputShaping;
-        EncoderRate.enabled = false;
-        LIMIT(HMI_ValueStruct.InputShaping_scaled, 0.0f, 100.0f);
-        set_shaping_zeta(Y_AXIS, HMI_ValueStruct.InputShaping_scaled / 100);
-
-        DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_YZETA) + 3, shaping_zeta(Y_AXIS) * 100);
-        return;
-      }
-      LIMIT(HMI_ValueStruct.InputShaping_scaled, 0.0f, 100.0f);
-
-      DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Select_Color, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_YZETA) + 3, _MAX(HMI_ValueStruct.InputShaping_scaled, 0.0));
-      break;
+    if (accepted) {
+      if (frequency) set_shaping_freq(axis, value / 100.0f);
+      else           set_shaping_zeta(axis, value / 100.0f);
+      // Show what the shaper took, not what the encoder suggested.
+      value = lroundf((frequency ? shaping_freq(axis) : shaping_zeta(axis)) * 100.0f);
+      checkkey = InputShaping;
+      EncoderRate.enabled = false;
+      TERN_(EEPROM_SETTINGS, (void)settings.save());   // a shaper value must survive a power cycle
     }
 
+    Draw_InputShaping_Value(row, value, frequency, !accepted);
     DWIN_UpdateLCD();
-}
+  }
 #endif // DWIN_INPUT_SHAPING_MENU
 
 ////
@@ -10097,17 +10068,10 @@ void Draw_Steps_Menu()
     Draw_Menu_Line(INPUT_SHAPING_CASE_YFREQ, ICON_MaxAccY);
     Draw_Menu_Line(INPUT_SHAPING_CASE_XZETA, ICON_MaxSpeedX);
     Draw_Menu_Line(INPUT_SHAPING_CASE_YZETA, ICON_MaxSpeedY);
-  #if ENABLED(DWIN_CREALITY_480_LCD)
-    DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_XFREQ) + 3, shaping_freq(X_AXIS) * 100);
-    DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_YFREQ) + 3, shaping_freq(Y_AXIS) * 100);
-    DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_XZETA) + 3, shaping_zeta(X_AXIS) * 100);
-    DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_YZETA) + 3, shaping_zeta(Y_AXIS) * 100);
-  #elif ENABLED(DWIN_CREALITY_320_LCD)
-    DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_XFREQ) + 3, shaping_freq(X_AXIS) * 100);
-    DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_YFREQ) + 3, shaping_freq(Y_AXIS) * 100);
-    DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_XZETA) + 3, shaping_zeta(X_AXIS) * 100);
-    DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_YZETA) + 3, shaping_zeta(Y_AXIS) * 100);
-  #endif
+    Draw_InputShaping_Value(INPUT_SHAPING_CASE_XFREQ, lroundf(shaping_freq(X_AXIS) * 100.0f), true);
+    Draw_InputShaping_Value(INPUT_SHAPING_CASE_YFREQ, lroundf(shaping_freq(Y_AXIS) * 100.0f), true);
+    Draw_InputShaping_Value(INPUT_SHAPING_CASE_XZETA, lroundf(shaping_zeta(X_AXIS) * 100.0f), false);
+    Draw_InputShaping_Value(INPUT_SHAPING_CASE_YZETA, lroundf(shaping_zeta(Y_AXIS) * 100.0f), false);
   }
 #endif
 
@@ -11510,7 +11474,7 @@ void HMI_MaxAcceleration()
     // Avoid flicker by updating only the previous menu
     if (encoder_diffState == ENCODER_DIFF_CW)
     {
-      if (select_input_shaping.inc(1 + 3 + ENABLED(HAS_HOTEND)))
+      if (select_input_shaping.inc(INPUT_SHAPING_CASE_YZETA + 1))
         Move_Highlight(1, select_input_shaping.now);
     }
     else if (encoder_diffState == ENCODER_DIFF_CCW)
@@ -11529,26 +11493,26 @@ void HMI_MaxAcceleration()
         break;
       case INPUT_SHAPING_CASE_XFREQ:
         checkkey = InputShaping_XFreq;
-        HMI_ValueStruct.InputShaping_scaled = shaping_freq(X_AXIS) * 100;
-        DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Select_Color, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_XFREQ) + 3, HMI_ValueStruct.InputShaping_scaled);
+        HMI_ValueStruct.InputShaping_scaled = lroundf(shaping_freq(X_AXIS) * 100.0f);
+        Draw_InputShaping_Value(INPUT_SHAPING_CASE_XFREQ, HMI_ValueStruct.InputShaping_scaled, true, true);
         EncoderRate.enabled = true;
         break;
       case INPUT_SHAPING_CASE_YFREQ:
         checkkey = InputShaping_YFreq;
-        HMI_ValueStruct.InputShaping_scaled = shaping_freq(Y_AXIS) * 100;
-        DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Select_Color, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_YFREQ) + 3, HMI_ValueStruct.InputShaping_scaled);
+        HMI_ValueStruct.InputShaping_scaled = lroundf(shaping_freq(Y_AXIS) * 100.0f);
+        Draw_InputShaping_Value(INPUT_SHAPING_CASE_YFREQ, HMI_ValueStruct.InputShaping_scaled, true, true);
         EncoderRate.enabled = true;
         break;
       case INPUT_SHAPING_CASE_XZETA:
         checkkey = InputShaping_XZeta;
-        HMI_ValueStruct.InputShaping_scaled = shaping_zeta(X_AXIS) * 100;
-        DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Select_Color, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_XZETA) + 3, HMI_ValueStruct.InputShaping_scaled);
+        HMI_ValueStruct.InputShaping_scaled = lroundf(shaping_zeta(X_AXIS) * 100.0f);
+        Draw_InputShaping_Value(INPUT_SHAPING_CASE_XZETA, HMI_ValueStruct.InputShaping_scaled, false, true);
         EncoderRate.enabled = true;
         break;
       case INPUT_SHAPING_CASE_YZETA:
         checkkey = InputShaping_YZeta;
-        HMI_ValueStruct.InputShaping_scaled = shaping_zeta(Y_AXIS) * 100;
-        DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Select_Color, 2, 2, VALUERANGE_X, MBASE(INPUT_SHAPING_CASE_YZETA) + 3, HMI_ValueStruct.InputShaping_scaled);
+        HMI_ValueStruct.InputShaping_scaled = lroundf(shaping_zeta(Y_AXIS) * 100.0f);
+        Draw_InputShaping_Value(INPUT_SHAPING_CASE_YZETA, HMI_ValueStruct.InputShaping_scaled, false, true);
         EncoderRate.enabled = true;
         break;
       }
