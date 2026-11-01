@@ -32,7 +32,15 @@ def set_define(macro: str, enabled: bool) -> bool:
         if not pattern.search(text):
             continue
         prefix = "" if enabled else "//"
-        text = pattern.sub(lambda m: f"{m.group(1)}{prefix}#define {macro}{m.group(3)}", text, count=1)
+
+        def replacement(match):
+            tail = match.group(3)
+            if enabled:
+                # An explicit false value must not survive an enable request.
+                tail = re.sub(r"^\s+(?:0|0x0|false)(?=\s*(?://|/\*|$))", "", tail)
+            return f"{match.group(1)}{prefix}#define {macro}{tail}"
+
+        text = pattern.sub(replacement, text, count=1)
         path.write_text(text, encoding="utf-8")
         return True
     return False
