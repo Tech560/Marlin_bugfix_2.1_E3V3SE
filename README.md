@@ -299,6 +299,19 @@ The `c13_octoprint` profile enables the host layer in `Marlin/src/e3v3se/OctoHos
 This override should not be enabled when the bed sensor is required for safe
 operation. A disconnected sensor can otherwise go unnoticed.
 
+## Hotend PID: what the firmware ships and what the printer keeps
+
+`DEFAULT_KP`, `DEFAULT_KI` and `DEFAULT_KD` are `17.10`, `1.39` and `52.79` in `Configuration.h`: Creality's damped set, which settles on the setpoint instead of hunting across it, and does so at any target up to `HEATER_0_MAXTEMP`. Those are compile-time **defaults** only. On boot `settings.first_load()` runs `_load()`, which reads the `M301` values out of EEPROM and applies them over the defaults whenever the stored copy is valid; that copy is still accepted because `EEPROM_VERSION` (`"V93"`) does not change between builds of this branch. Flashing therefore replaces the code but not the numbers the printer already holds, so a printer that has been autotuned once keeps its own values.
+
+Two ways to put the shipped values in force:
+
+- **Control → Reset Configuration** is the on-screen `M502` + `M500`: the handler calls `settings.reset()`, then `settings.save()`, then reboots. `reset()` calls `thermalManager.factory_reset()`, which writes `DEFAULT_KP`/`KI`/`KD` into the hotend PID, so the values of the firmware you just flashed are stored and survive the power cycle. It resets everything else as well — Z offset, bed mesh, steps/mm, accelerations, preheat presets and the auto-PID temperatures (back to 100/260) — and the reboot restarts the first-boot wizard, which redoes the language, the auto Z offset and the boot leveling (see [Auto Home, the Z-offset routine and the probe offset](#auto-home-the-z-offset-routine-and-the-probe-offset)).
+- `M301 P17.10 I1.39 D52.79` followed by `M500` writes the same three values and keeps every other calibration. Use this one when the Z offset and the mesh are already good.
+
+`M503` reports the values in force, which is the only reliable check: it shows what the EEPROM holds rather than what the firmware was compiled with. A later autotune, from USB (`M303`) or from the LCD, deliberately overwrites them again.
+
+`EEPROM_INIT_NOW` in `Configuration.h` (commented out) would perform that reset automatically on the first boot after a new build, keyed to a hash of the build time. It stays off because the mesh and the Z offset live in the same settings block, so every flash would cost a full recalibration.
+
 ## Calibration towers: temperature, retraction and ringing
 
 **Prepare → tower** (the label follows the selected type) writes a ready-to-print G-code tower to the card and can start it immediately, so a filament or the input shaper can be tuned without a slicer. With `DWIN_TOWER_GEN` on, the **Temp tower**, **Retraction tower** and **Ringing tower** rows sit one below the other at the top of the page, with a check mark on the active one, and the value rows below them change with that type:
