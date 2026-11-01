@@ -357,7 +357,7 @@ The `c13_sd` branch (C13 SD card) ships a manual workflow, [`build-marlin.yml`](
 4. Click **Run workflow** and wait for the job to finish. The log ends with a RAM and flash usage report.
 5. Download the `firmware-c13_sd-STM32F103RET6_creality` artifact from the run summary. It contains the `firmware*.bin` file and is kept for 7 days.
 
-A ready build of the current branch is committed as [`FW_HWC13/D_c13_sd_20261026.bin`](FW_HWC13/D_c13_sd_20261026.bin) (269,128 bytes, MD5 `e4442c0cd9f2d6aea5f61d81f6b77e44`), built with the workflow defaults so `BED_LEVEL_VISUALIZER` is on. Flash that file directly when you do not want to run the workflow; it contains the one-move Auto Home, the self-finishing first-boot wizard and the bed-mesh views.
+A ready build of the current branch is committed as [`FW_HWC13/D_c13_sd_20261101.bin`](FW_HWC13/D_c13_sd_20261101.bin) (268,712 bytes, MD5 `aac4f0288822a34a2b1d59218f1c1193`), built with the workflow defaults so `BED_LEVEL_VISUALIZER` is on. Flash that file directly when you do not want to run the workflow; it contains the one-move Auto Home, the self-finishing first-boot wizard, the bed-mesh views, Creality's PID damping for the hotend and the input shaping menu that keeps its value.
 
 Each toggle only overrides the matching define for that single build; nothing is committed back to the repository. To make a choice permanent, edit the profile as described in [Configuration profiles](#configuration-profiles). Check the reported memory usage against the [Memory budget](#memory-budget) before flashing, and enable `DWIN_INPUT_SHAPING_MENU` only together with `FT_MOTION`, and `DWIN_SKEW_MENU` only together with `SKEW_CORRECTION`.
 
