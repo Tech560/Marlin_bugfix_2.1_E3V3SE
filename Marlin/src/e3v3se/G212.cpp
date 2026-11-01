@@ -18,7 +18,9 @@
 void GcodeSuite::G212()
 {
   int count = 1;
-  if(GET_PARSER_SEEN('C')) count = GET_PARSER_INT_VAL();
+  // Bounded: this is a host test command, and an unbounded count blocks the
+  // printer for hours.
+  if(GET_PARSER_SEEN('C')) count = constrain(GET_PARSER_INT_VAL(), 1, 1000);
 
   if(GET_PARSER_SEEN('H'))
   {

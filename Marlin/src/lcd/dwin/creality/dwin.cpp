@@ -30,6 +30,7 @@ lin 3D Printer Firmware
   #include "bed_level_visualizer.h"
 #endif
 #include "ui_position.h" //Ui position
+#include "../common/limits.h" // the same edit limits M201 / M203 / M205 use
 #if ANY(AUTO_BED_LEVELING_BILINEAR, AUTO_BED_LEVELING_LINEAR, AUTO_BED_LEVELING_3POINT) && DISABLED(PROBE_MANUALLY)
 #define HAS_ONESTEP_LEVELING 1
 #endif
@@ -252,12 +253,6 @@ uint8_t index_file = MROWS,
         index_select = 0;
 bool dwin_abort_flag = false; // Flag to reset feedrate, return to Home
 
-constexpr float default_max_feedrate[] = DEFAULT_MAX_FEEDRATE;
-constexpr float default_max_acceleration[] = DEFAULT_MAX_ACCELERATION;
-
-#if HAS_CLASSIC_JERK
-constexpr float default_max_jerk[] = {DEFAULT_XJERK, DEFAULT_YJERK, DEFAULT_ZJERK, DEFAULT_EJERK};
-#endif
 
 uint8_t Cloud_Progress_Bar = 0; // The cloud prints the transmitted progress bar data
 
@@ -4952,14 +4947,16 @@ void HMI_MaxFeedspeedXYZE()
     {
       checkkey = MaxSpeed;
       EncoderRate.enabled = false;
-      if (WITHIN(HMI_flag.feedspeed_axis, X_AXIS, LAST_AXIS))
+      if (WITHIN(HMI_flag.feedspeed_axis, X_AXIS, LAST_AXIS)) {
         planner.set_max_feedrate(HMI_flag.feedspeed_axis, HMI_ValueStruct.Max_Feedspeed);
+        TERN_(EEPROM_SETTINGS, (void)settings.save());   // a menu value must survive a power cycle
+      }
       DWIN_Draw_IntValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 4, VALUERANGE_X, MBASE(select_speed.now) + 3, HMI_ValueStruct.Max_Feedspeed);
       return;
     }
     // MaxFeedspeed limit
     if (WITHIN(HMI_flag.feedspeed_axis, X_AXIS, LAST_AXIS))
-      NOMORE(HMI_ValueStruct.Max_Feedspeed, default_max_feedrate[HMI_flag.feedspeed_axis] * 2);
+      NOMORE(HMI_ValueStruct.Max_Feedspeed, max_feedrate_edit_values[HMI_flag.feedspeed_axis]);
     if (HMI_ValueStruct.Max_Feedspeed < MIN_MAXFEEDSPEED)
       HMI_ValueStruct.Max_Feedspeed = MIN_MAXFEEDSPEED;
     // MaxFeedspeed value
@@ -4976,14 +4973,16 @@ void HMI_MaxAccelerationXYZE()
     {
       checkkey = MaxAcceleration;
       EncoderRate.enabled = false;
-      if (WITHIN(HMI_flag.acc_axis, X_AXIS, LAST_AXIS))
+      if (WITHIN(HMI_flag.acc_axis, X_AXIS, LAST_AXIS)) {
         planner.set_max_acceleration(HMI_flag.acc_axis, HMI_ValueStruct.Max_Acceleration);
+        TERN_(EEPROM_SETTINGS, (void)settings.save());   // a menu value must survive a power cycle
+      }
       DWIN_Draw_IntValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 4, VALUERANGE_X, MBASE(select_acc.now) + 3, HMI_ValueStruct.Max_Acceleration);
       return;
     }
     // MaxAcceleration limit
     if (WITHIN(HMI_flag.acc_axis, X_AXIS, LAST_AXIS))
-      NOMORE(HMI_ValueStruct.Max_Acceleration, default_max_acceleration[HMI_flag.acc_axis] * 2);
+      NOMORE(HMI_ValueStruct.Max_Acceleration, max_acceleration_edit_values[HMI_flag.acc_axis]);
     if (HMI_ValueStruct.Max_Acceleration < MIN_MAXACCELERATION)
       HMI_ValueStruct.Max_Acceleration = MIN_MAXACCELERATION;
     // MaxAcceleration value
@@ -5006,6 +5005,7 @@ void HMI_MaxJerkXYZE()
       {
         planner.set_max_jerk(HMI_flag.jerk_axis, HMI_ValueStruct.Max_Jerk_scaled / 10);
         planner.max_jerk[HMI_flag.jerk_axis] = HMI_ValueStruct.Max_Jerk_scaled / 10;
+        TERN_(EEPROM_SETTINGS, (void)settings.save());   // a menu value must survive a power cycle
       }
 
       DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 3, 1, VALUERANGE_X, MBASE(select_jerk.now) + 3, HMI_ValueStruct.Max_Jerk_scaled);
@@ -5013,7 +5013,7 @@ void HMI_MaxJerkXYZE()
     }
     // MaxJerk limit
     if (WITHIN(HMI_flag.jerk_axis, X_AXIS, LAST_AXIS))
-      NOMORE(HMI_ValueStruct.Max_Jerk_scaled, default_max_jerk[HMI_flag.jerk_axis] * 2 * MINUNITMULT);
+      NOMORE(HMI_ValueStruct.Max_Jerk_scaled, max_jerk_edit_values[HMI_flag.jerk_axis] * MINUNITMULT);
     NOLESS(HMI_ValueStruct.Max_Jerk_scaled, (MIN_MAXJERK)*MINUNITMULT);
     // MaxJerk value
     DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Select_Color, 3, UNITFDIGITS, VALUERANGE_X, MBASE(select_jerk.now) + 3, HMI_ValueStruct.Max_Jerk_scaled);
@@ -5141,8 +5141,11 @@ void HMI_StepXYZE()
     {
       checkkey = Step;
       EncoderRate.enabled = false;
-      if (WITHIN(HMI_flag.step_axis, X_AXIS, LAST_AXIS))
+      if (WITHIN(HMI_flag.step_axis, X_AXIS, LAST_AXIS)) {
         planner.settings.axis_steps_per_mm[HMI_flag.step_axis] = HMI_ValueStruct.Max_Step_scaled / 10;
+        planner.refresh_positioning();                   // the planner's step rates depend on steps/mm
+        TERN_(EEPROM_SETTINGS, (void)settings.save());   // a menu value must survive a power cycle
+      }
       DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 3, 1, VALUERANGE_X, MBASE(select_step.now) + 3, HMI_ValueStruct.Max_Step_scaled);
       return;
     }
@@ -5198,6 +5201,7 @@ void HMI_HM_PID_Value_Set() // Manually set pid value
       }
       HMI_ValueStruct.HM_PID_Value[select_hm_set_pid.now] = HMI_ValueStruct.HM_PID_Temp_Value / 100;
       Set_HM_Value_PID(select_hm_set_pid.now);
+      TERN_(EEPROM_SETTINGS, (void)settings.save());   // a tuned PID must survive a power cycle
 #if ENABLED(DWIN_CREALITY_480_LCD)
       DWIN_Draw_FloatValue(true, true, 0, font8x16, Color_White, Color_Bg_Black, 3, 2, 200, MBASE(HMI_flag.HM_PID_ROW), HMI_ValueStruct.HM_PID_Temp_Value);
 #elif ENABLED(DWIN_CREALITY_320_LCD)

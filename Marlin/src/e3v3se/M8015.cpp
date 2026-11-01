@@ -12,6 +12,7 @@
 #include "../module/planner.h"
 #include "../module/stepper.h"
 #include "../module/probe.h"
+#include "../module/settings.h"
 // #include "../../../Configuration_adv.h"
 #include "../feature/bedlevel/bedlevel.h"
 #include "../feature/bedlevel/abl/bbl.h"
@@ -30,14 +31,15 @@ void GcodeSuite::M8015()
   const bool wLevel = parser.seen('S') ? parser.value_bool() : true; // S0: Get Z offset without leveling; S1: Get Z offset with leveling
   // SERIAL_ECHOLNPGM("M8015: Trying to get Z offset value...");
   float zOffset = 0;
-  for (int x = 0; x < GRID_MAX_POINTS_X; x++)
-  {
-    for (int y = 0; y < GRID_MAX_POINTS_Y; y++)
-    {
-      bedlevel.z_values[x][y] = 0;
-    }
-  }
-  bedlevel.refresh_bed_level(); // Refresh logical partition values
+
+  // Remembered so the printer keeps printing with compensation afterwards.
+  #if HAS_LEVELING
+    const bool leveling_was = planner.leveling_active;
+  #endif
+
+  // The mesh is left alone. Leveling is switched off around every probe, so the
+  // measurement runs on a flat reference anyway; zeroing the stored grid here
+  // only meant that a Z offset taken on its own (S0) saved an empty mesh.
 
   if (motion.axis_is_trusted(Z_AXIS))
   {
@@ -57,7 +59,7 @@ void GcodeSuite::M8015()
     }
     // else
     // {
-    probe.offset.z = zOffset;
+    // getZOffset() already stored and saved the offset through SET_Z_OFFSET().
     // probe.offset.z -= NOZ_AUTO_OFT_MM; // Press down the final Z-axis compensation value by 0.02mm. Rock_20230516
     // TERN_(EEPROM_SETTINGS, settings.save());
     // TERN_(USE_AUTOZ_TOOL_2, DWIN_CompletedHeight());
@@ -70,6 +72,9 @@ void GcodeSuite::M8015()
       HMI_flag.Pressure_Height_end = true;
 
     }else{
+    // No leveling follows, so only the offset changes: restore the leveling state
+    // the printer had before this menu action and store the new offset.
+    TERN_(HAS_LEVELING, set_bed_leveling_enabled(leveling_was));
     settings.save(); // Save Z offset to EEPROM
     Goto_MainMenu();
     }
@@ -77,6 +82,11 @@ void GcodeSuite::M8015()
   else // Failed against high
   {
     HMI_flag.leveling_offset_flag=false; //test failed
+    // The offset was cleared before measuring. Restore the stored values, so a
+    // failed measurement cannot leave the printer running with no Z offset and
+    // no bed compensation.
+    TERN_(EEPROM_SETTINGS, (void)settings.load());
+    TERN_(HAS_LEVELING, set_bed_leveling_enabled(leveling_was));
     checkkey=POPUP_CONFIRM;
     Popup_window_boot(High_faild_clear);//An interface pops up indicating that the height adjustment failed.
     SERIAL_ECHOLNPGM("M8015 failed to get Z offset.");

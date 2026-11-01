@@ -53,6 +53,8 @@ void mesh_format_row(const int8_t *delta, const uint8_t count, char *out, const 
   char *p = out;
   const char * const end = out + size - 1;   // keep room for the NUL
   for (uint8_t i = 0; i < count; ++i) {
+    // One value needs at most " +123" = 6 chars; end still reserves the NUL.
+    if (size_t(end - p) < 7) break;
     if (i) *p++ = ' ';
     const int16_t v = delta[i];
     const uint8_t mag = uint8_t(v < 0 ? -v : v);
@@ -62,7 +64,6 @@ void mesh_format_row(const int8_t *delta, const uint8_t count, char *out, const 
     if (mag >= 100) *p++ = char('0' + mag / 100);
     if (mag >= 10) *p++ = char('0' + (mag / 10) % 10);
     *p++ = char('0' + mag % 10);
-    if (p >= end) break;
   }
   *p = '\0';
 }

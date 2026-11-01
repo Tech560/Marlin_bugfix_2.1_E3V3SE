@@ -16,12 +16,15 @@
 char *getStr(float f)
 {
   static char str[16][16];
-  static int index = 0;
+  static uint8_t index = 0;            // bounded, so it can never overflow
 
-  memset(str[index % 16], '\0', 16);
-  sprintf(str[index % 16], (f >= 0 ? "+%d.%03d" : "-%d.%03d"), (int)fabs(f), ((int)(fabs(f) * 1000)) % 1000);
+  char * const slot = str[index];
+  index = uint8_t((index + 1) & 15);
 
-  return str[index++ % 16];
+  memset(slot, '\0', 16);
+  sprintf(slot, (f >= 0 ? "+%d.%03d" : "-%d.%03d"), (int)fabs(f), ((int)(fabs(f) * 1000)) % 1000);
+
+  return slot;
 }
 
 /*
@@ -603,13 +606,15 @@ float Hight_One(xyz_float_t pressPos)
   float zTouch[1] = {0};
   float zPress[1] = {0};
 
-  bool isRunProByPress = true, isRunProByTouch = true;
+  // Both measurements are always taken: the offset is the difference between
+  // them, so asking for one style alone cannot produce a number.
   SET_BED_LEVE_ENABLE(false);
-
-  CHECK_AND_RUN(isRunProByTouch, {FOR_LOOP_TIMES(i, 0, 1, {probeByTouch(pressPos, &zTouch[0]); pressPos.z = zTouch[0]; })});
+  probeByTouch(pressPos, &zTouch[0]);
+  pressPos.z = zTouch[0];
 
   SET_BED_LEVE_ENABLE(false);
-  CHECK_AND_RUN(isRunProByPress, FOR_LOOP_TIMES(i, 0, 1, {probeByPress(pressPos, &zPress[0]); zPress[0] += NOZ_TEMP_OFT_MM; }));
+  probeByPress(pressPos, &zPress[0]);
+  zPress[0] += NOZ_TEMP_OFT_MM;
 
   temp_value = (zPress[0] - zTouch[0]);
   printTestResult(zTouch, zPress);
@@ -660,9 +665,11 @@ static float Multiple_Hight_At(xyz_float_t basePos, bool isRunProByPress, bool i
     const float d20 = fabsf(a2) - fabsf(a0);
     const float d21 = fabsf(a2) - fabsf(a1);
 
-    // If the third is not “close” to any, we are left with the most “stable” between a0/a1:
+    // Third disagrees with both: all three readings are suspect. Report no value
+    // instead of picking one; the point is then discarded and the remaining
+    // points decide (picking the smallest absolute value biased towards 0).
     if (fabsf(d20) > ZOFFSET_COMPARE && fabsf(d21) > ZOFFSET_COMPARE) {
-      return (fabsf(a0) < fabsf(a1)) ? a0 : a1;
+      return NAN;
     }
 
     // If it is close to one of the two, replace that one and average
@@ -673,8 +680,9 @@ static float Multiple_Hight_At(xyz_float_t basePos, bool isRunProByPress, bool i
     return 0.5f * (b0 + b1);
   }
 
-  // No third allowed (NAX < 3): take the “shortest/stable” of the first two
-  return (fabsf(a0) < fabsf(a1)) ? a0 : a1;
+  // No third allowed (NAX < 3): the two disagree and there is nothing to break
+  // the tie, so report no value rather than the smallest absolute offset.
+  return NAN;
 }
 
 // Original Multiple High 
@@ -865,7 +873,10 @@ if ((*outOffset > ZOFFSET_VALUE_MAX) || (*outOffset < ZOFFSET_VALUE_MIN))
   }
 
   SET_Z_OFFSET(*outOffset, true);
-  return (isRunProByPress && isRunProByTouch);
+  // A valid offset was measured and stored. Which probe styles were requested is
+  // not a failure condition: callers ask for one style at a time, and returning
+  // false here reported a usable measurement as a failure.
+  return true;
 }
 
 #endif

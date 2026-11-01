@@ -25,6 +25,7 @@
  */
 
 #include "../../../inc/MarlinConfig.h"
+#include <string.h> // memcpy, for the mesh snapshot below
 
 #if HAS_ABL_NOT_UBL
 
@@ -244,13 +245,17 @@ G29_TYPE GcodeSuite::G29() {
   reset_stepper_timeout();
 
   G29_flag = true;
-  for(int x = 0; x < GRID_MAX_POINTS_X; x ++)
-  {
-    for(int y = 0; y < GRID_MAX_POINTS_Y; y ++)
-    {
-      bedlevel.z_values[x][y] = 0;
-    }
-  }
+
+  // A G29 fills the grid point by point, so a probe that fails halfway used to
+  // leave a half-measured (or zeroed) mesh behind and the rest of the print
+  // without compensation. Keep the mesh from before this run and put it back if
+  // the probing does not finish. Nothing is zeroed first: leveling is disabled
+  // while probing, so the measurement itself does not need an empty grid.
+  #if ABL_USES_GRID
+    const bool leveling_was = planner.leveling_active;
+    bed_mesh_t mesh_before;
+    memcpy(mesh_before, bedlevel.z_values, sizeof(mesh_before));
+  #endif
 
   // Q = Query leveling and G29 state
   const bool seenQ = ANY(DEBUG_LEVELING_FEATURE, PROBE_MANUALLY) && parser.seen_test('Q');
@@ -1065,7 +1070,19 @@ G29_TYPE GcodeSuite::G29() {
     process_subcommands_now(F(EVENT_GCODE_AFTER_G29));
   #endif
 
-   settings.save();
+  // A failed probe leaves the grid half measured: give the printer back the grid
+  // and the leveling state it had before this G29.
+  #if ABL_USES_GRID
+    if (isnan(abl.measured_z)) {
+      memcpy(bedlevel.z_values, mesh_before, sizeof(mesh_before));
+      bedlevel.refresh_bed_level();
+      set_bed_leveling_enabled(leveling_was);
+    }
+  #endif
+
+  // Store only a completed probe: saving a NaN run would write a half-measured
+  // "valid" mesh to EEPROM that later re-enables itself in G28.
+  if (!isnan(abl.measured_z)) TERN_(EEPROM_SETTINGS, (void)settings.save());
   // auto home
   process_subcommands_now(F("G28"));
   process_subcommands_now(F("G1 Z10"));  //After leveling is completed, go to the stage to 10mm
