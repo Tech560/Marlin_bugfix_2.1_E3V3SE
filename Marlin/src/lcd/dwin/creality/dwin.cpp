@@ -7189,7 +7189,7 @@ void HMI_PauseOrStop()
         // After resetting, the language needs to be refreshed again.
         Clear_Main_Window();
         DWIN_ICON_Not_Filter_Show(Background_ICON, Background_reset, 0, 25);
-        settings.save();
+        settings.save(true);   // an explicit Reset Configuration is never blocked
         delay(100);
         HMI_ResetLanguage();
         HMI_ValueStruct.Auto_PID_Value[1] = 100; // Pid number reset

@@ -44,12 +44,12 @@ class MarlinSettings {
     static uint16_t datasize();
 
     static void reset();
-    static bool save();    // Return 'true' if data was saved
+    static bool save(const bool force=false); // Return 'true' if data was saved
 
     FORCE_INLINE static bool init_eeprom() {
       reset();
       #if ENABLED(EEPROM_SETTINGS)
-        const bool success = save();
+        const bool success = save(true);   // an explicit EEPROM reset is always stored
         if (TERN0(EEPROM_CHITCHAT, success)) report();
         return success;
       #else
@@ -125,6 +125,7 @@ class MarlinSettings {
     #if ENABLED(EEPROM_SETTINGS)
 
       static bool validating;
+      static bool load_ok;      // False while the last load failed, until one succeeds
 
       #if ENABLED(AUTO_BED_LEVELING_UBL)  // Eventually make these available if any leveling system
                                           // That can store is enabled

@@ -33,7 +33,7 @@
  * M500: Store settings in EEPROM
  */
 void GcodeSuite::M500() {
-  (void)settings.save();
+  (void)settings.save(true);   // an explicit M500 is never blocked
 }
 
 /**

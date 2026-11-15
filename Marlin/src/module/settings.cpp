@@ -909,6 +909,7 @@ void MarlinSettings::postprocess() {
   #endif
 
   bool MarlinSettings::validating;
+  bool MarlinSettings::load_ok = true;   // Nothing is refused before the first load
   int MarlinSettings::eeprom_index;
   uint16_t MarlinSettings::working_crc;
 
@@ -927,7 +928,17 @@ void MarlinSettings::postprocess() {
   /**
    * M500 - Store Configuration
    */
-  bool MarlinSettings::save() {
+  bool MarlinSettings::save(const bool force) {
+    // A failed load leaves the RAM full of factory defaults. Writing those back
+    // would destroy the block that is still in the EEPROM - the bed mesh, the Z
+    // offset and every tuned value - so every write is refused until a load
+    // succeeds again. Commands given on purpose (M500, Restore, an EEPROM reset)
+    // pass force and are never blocked.
+    if (!load_ok && !force) {
+      SERIAL_ECHO_MSG("Settings not saved: the last EEPROM read failed.");
+      return false;
+    }
+
     float dummyf = 0;
 
     if (!EEPROM_START(EEPROM_OFFSET)) return false;
@@ -3306,10 +3317,14 @@ void MarlinSettings::postprocess() {
   #endif // HAS_EARLY_LCD_SETTINGS
 
   bool MarlinSettings::load() {
+    // Until this load proves otherwise no automatic save may touch the EEPROM
+    load_ok = false;
+
     // If the EEPROM data is valid load it
     if (validate()) {
       const EEPROM_Error err = _load();
       const bool success = (err == ERR_EEPROM_NOERR);
+      load_ok = success;
       TERN_(EXTENSIBLE_UI, ExtUI::onSettingsLoaded(success));
       return success;
     }
@@ -3317,8 +3332,13 @@ void MarlinSettings::postprocess() {
     // Otherwise reset settings to default "factory settings"
     reset();
 
-    // Options to overwrite the EEPROM on error
-    #if ANY(EEPROM_AUTO_INIT, EEPROM_INIT_NOW)
+    // Do not write those defaults back. EEPROM_AUTO_INIT used to do that here,
+    // so one disturbed read at boot - a reset that left the I2C bus stuck, a
+    // card that hung the printer - overwrote a perfectly good block and the
+    // stored values were gone for good. Leave the EEPROM alone instead: the
+    // block survives, so the next boot or M501 / Control > Load still reads it.
+    // EEPROM_INIT_NOW keeps its own meaning: reset once after a new build.
+    #if ENABLED(EEPROM_INIT_NOW)
       (void)init_eeprom();
       LCD_MESSAGE(MSG_EEPROM_INITIALIZED);
       SERIAL_ECHO_MSG(STR_EEPROM_INITIALIZED);
@@ -3455,7 +3475,7 @@ void MarlinSettings::postprocess() {
 
 #else // !EEPROM_SETTINGS
 
-  bool MarlinSettings::save() {
+  bool MarlinSettings::save(const bool /*force*/) {
     DEBUG_WARN_MSG("EEPROM disabled");
     return false;
   }

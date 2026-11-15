@@ -257,7 +257,7 @@ settingsBackup::Result settingsBackup::restore() {
   if (!read_ok) return Result::Failed;
   if (!applied) return Result::Empty;
 
-  TERN_(EEPROM_SETTINGS, settings.save());
+  TERN_(EEPROM_SETTINGS, settings.save(true));   // an explicit Restore is never blocked
   TERN_(HAS_LEVELING, bedlevel.refresh_bed_level());
   return Result::Restored;
 }
