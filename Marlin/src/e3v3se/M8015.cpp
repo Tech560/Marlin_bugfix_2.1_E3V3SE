@@ -49,6 +49,7 @@ void GcodeSuite::M8015()
   // gcode.process_subcommands_now_P(PSTR("G28"));
   // probe.auto_get_offset(); //One-click high logic
   HMI_flag.leveling_offset_flag = true;
+  HMI_flag.Pressure_Height_end = false; // A stale "done" flag from an earlier run must not survive a failure.
   checkkey = ONE_HIGH;
   if (getZOffset(1, 1, 1, &zOffset))
   {
