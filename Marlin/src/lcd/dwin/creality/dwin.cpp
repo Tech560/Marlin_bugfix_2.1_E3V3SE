@@ -11068,6 +11068,13 @@ void HMI_Tune()
       break;
 
 #endif
+    case TUNE_CASE_FLOW: // Flow rate (was drawn but had no handler in the non-thumbnail Tune menu)
+      checkkey = EFlow;
+      HMI_ValueStruct.E_Flow = planner.flow_percentage[0];
+      LIMIT(HMI_ValueStruct.E_Flow, FLOW_MINVAL, FLOW_MAXVAL);
+      DWIN_Draw_IntValue(true, true, 0, font8x16, Color_White, Select_Color, 3, VALUERANGE_X, MBASE(TUNE_CASE_FLOW + MROWS - index_tune) + PRINT_SET_OFFSET, HMI_ValueStruct.E_Flow);
+      EncoderRate.enabled = true;
+      break;
 #if HAS_HEATED_BED
     case TUNE_CASE_BED: // Bed temp
       checkkey = BedTemp;
@@ -13158,6 +13165,9 @@ void DWIN_HandleScreen()
     break; 
    case ThumbPrintSpeed:
     HMI_PrintSpeed();
+    break;
+  case EFlow:
+    HMI_EFlow();
     break;
   case ThumbETemp:
     HMI_ETemp();
