@@ -1434,11 +1434,11 @@
  * Override with M201
  *                                      X, Y, Z [, I [, J [, K...]]], E0 [, E1[, E2...]]
  */
-#define DEFAULT_MAX_ACCELERATION      { 5000, 5000, 5000, 5000 }
+#define DEFAULT_MAX_ACCELERATION      { 5000, 5000, 5000, 1000 } // E was 5000: too high for the Sprite extruder, causes pressure spikes
 
 #define LIMITED_MAX_ACCEL_EDITING// Limit edit via M201 or LCD to DEFAULT_MAX_ACCELERATION * 2
 #if ENABLED(LIMITED_MAX_ACCEL_EDITING)
-  #define MAX_ACCEL_EDIT_VALUES       { 8000, 8000, 8000, 8000 } // ...or, set your own edit limits
+  #define MAX_ACCEL_EDIT_VALUES       { 8000, 8000, 8000, 1000 } // ...or, set your own edit limits (E clamped so slicer M201 cannot raise it)
 #endif
 
 /**
